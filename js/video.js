@@ -29,7 +29,12 @@ function openVideoMessage(){
 
   const item = S.CURR.video[0];
   const m = document.createElement('div');
-  m.className = 'info-modal active';
+  m.className = 'info-modal';
+  /* FIX: append inside #viewerScreen (when active) with an explicit high
+     z-index so the video popup overlaps the card instead of rendering
+     behind it on mobile browsers (the viewer screen's backdrop-filter
+     creates a stacking context that could bury body-level overlays). */
+  m.style.zIndex = '100040';
   m.innerHTML =
     '<div class="info-content vm-modal-content">' +
       '<button class="info-close" id="vmClose">✕</button>' +
@@ -37,7 +42,10 @@ function openVideoMessage(){
       '<video class="vm-video" src="' + esc(item.video_url || '') + '" controls playsinline autoplay></video>' +
     '</div>';
 
-  document.body.appendChild(m);
+  const viewer = $('viewerScreen');
+  const host = (viewer && viewer.classList.contains('active')) ? viewer : document.body;
+  host.appendChild(m);
+  requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('active')));
   VM_CURRENT = m;
 
   const v = m.querySelector('video');

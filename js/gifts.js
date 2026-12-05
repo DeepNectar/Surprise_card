@@ -133,9 +133,20 @@ window.buildMiniSlideshow = function(container, ids, durationMs){
 };
 
 /* ---------- Open a gift ---------- */
+/* FIX: the gift popup must render ON TOP of the card (overlapping it),
+   not behind/below the viewer screen. Two safeguards:
+   1. Append the modal into #viewerScreen itself when we're viewing a
+      card — the viewer screen is position:fixed with a backdrop-filter,
+      which makes it a stacking context on mobile browsers, so a body
+      -appended overlay could end up painted BEHIND the card ("opens but
+      you're back to the screen"). Inside the viewer it always stacks
+      above the card content.
+   2. Force an explicit z-index and make sure the entrance transition
+      actually plays (add .active one frame after insertion). */
 window.openGift = function(g){
   const m = document.createElement('div');
-  m.className = 'info-modal active';
+  m.className = 'info-modal';
+  m.style.zIndex = '100040';
   let h = '<div class="info-content">';
   h += '<button class="info-close" id="gmClose">✕</button>';
   h += '<div class="info-title">' + esc(g.title || '') + '</div>';
@@ -143,17 +154,25 @@ window.openGift = function(g){
   if(g.message) h += '<p style="font-size:1rem;line-height:1.6;color:var(--c-text);font-style:italic;">' + esc(g.message) + '</p>';
   h += '</div>';
   m.innerHTML = h;
-  document.body.appendChild(m);
+
+  const viewer = $('viewerScreen');
+  const host = (viewer && viewer.classList.contains('active')) ? viewer : document.body;
+  host.appendChild(m);
+  /* Let the browser register the initial (hidden) state, then fade in. */
+  requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('active')));
 
   const ids = splitDriveIds(g.photo_drive_id);
   let mini = null;
   if(ids.length){
     mini = buildMiniSlideshow(m.querySelector('#giftSlideWrap'), ids, MODAL_IMG_DURATION_MS);
   }
-  m.querySelector('#gmClose').onclick = () => {
+  const close = () => {
     if(mini) mini.stop();
     m.remove();
   };
+  m.querySelector('#gmClose').onclick = close;
+  /* Tap the dark backdrop (outside the card) to close too. */
+  m.addEventListener('click', e => { if(e.target === m) close(); });
 };
 
 })();
